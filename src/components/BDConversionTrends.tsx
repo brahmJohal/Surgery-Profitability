@@ -26,13 +26,15 @@ const achievement = (actual: number | null, target: number | null) =>
   actual != null && target != null && target > 0 ? pct(100 * actual / target) : "—";
 const keyFor = (month: string, week: number) => month + "/" + week;
 const toDay = (date: string) => Date.parse(date + "T00:00:00Z") / 86400000;
-type GraphMode = "compare" | "monthly" | "weekly";
-const modes: [GraphMode, string][] = [["compare", "Compare months"], ["monthly", "Monthly trends"], ["weekly", "Historical weeks"]];
+function rateSeries(periods: (Counts | null)[]) {
+  return rates.map((rate) => ({ name: metricNames[rate], values: periods.map((counts) => counts ? metricValue(counts, rate) : null) }));
+}
 
 export function BDConversionTrends({ leads, selectedBd, bdNames, createdFrom, createdTo, entries, onRevenueChange, onDetails }: Props) {
   const months = useMemo(() => conversionMonths(leads, selectedBd, createdFrom, createdTo), [leads, selectedBd, createdFrom, createdTo]);
   const [selection, setSelection] = useState<"recent" | "all" | string[]>("recent");
-  const [mode, setMode] = useState<GraphMode>("compare");
+  const [monthlyOpen, setMonthlyOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [metric, setMetric] = useState<Metric | "achieved">("o2i");
   const [detailMonth, setDetailMonth] = useState("");
   const included = months.filter((m, i) => selection === "recent" ? i >= months.length - 3 : selection === "all" || selection.includes(m.key));
@@ -68,17 +70,15 @@ export function BDConversionTrends({ leads, selectedBd, bdNames, createdFrom, cr
     }
     return totals;
   }, [entries, months, scopedWeeks, selectedBd]);
-  const monthlyOrWeekly = mode === "monthly"
-    ? included.map((m) => ({ label: monthName(m.key), counts: m.totals as Counts | null }))
-    : mode === "weekly" ? included.flatMap((m) => m.weeks.map((w) => ({
+  const history = historyOpen ? included.flatMap((m) => m.weeks.map((w) => ({
       label: monthName(m.key) + " W" + w.week, counts: w.covered ? w : null,
     }))) : [];
-  const graphSeries = mode === "compare" ? included.map((m) => ({
+  const graphSeries = included.map((m) => ({
     name: monthName(m.key),
     values: m.weeks.map((w) => !w.covered ? null : metric === "achieved"
       ? revenue.get(keyFor(m.key, w.week))?.achieved ?? null : metricValue(w, metric)),
-  })) : rates.map((rate) => ({ name: metricNames[rate], values: monthlyOrWeekly.map(({ counts }) => counts ? metricValue(counts, rate) : null) }));
-  const graphUnit = mode !== "compare" || (metric !== "opd" && metric !== "ipd" && metric !== "achieved") ? "percent" : metric === "achieved" ? "inr" : "count";
+  }));
+  const graphUnit = metric === "achieved" ? "inr" : metric === "opd" || metric === "ipd" ? "count" : "percent";
   const scope = selectedBd || "All BDs";
   return <section className="bd-conversions" aria-labelledby="bd-conversions-heading">
     <h2 id="bd-conversions-heading">BD Conversion Trends</h2>
@@ -96,18 +96,27 @@ export function BDConversionTrends({ leads, selectedBd, bdNames, createdFrom, cr
             {monthName(m.key)}
           </label>)}</div>
         </details>
-        <div className="sales-tabs" role="group" aria-label="Conversion trend view">
-          {modes.map(([id, label]) => <button type="button" key={id} aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</button>)}
-        </div>
-        {mode === "compare" && <label>Compare metric <select value={metric} onChange={(e) => setMetric(e.target.value as typeof metric)}>
+        <label>Compare metric <select value={metric} onChange={(e) => setMetric(e.target.value as typeof metric)}>
           {Object.entries(metricNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-        </select></label>}
+        </select></label>
       </div>
       {!detail ? <p>Select at least one month to see the graph and scorecard.</p> : <>
-        <ConversionGraph key={mode} unit={graphUnit}
-          title={(mode === "compare" ? metricNames[metric] + " by week of month" : mode === "monthly" ? "Monthly conversion rates" : "Historical weekly conversion rates") + " · " + scope}
-          labels={mode === "compare" ? periods : monthlyOrWeekly.map((p) => p.label)} series={graphSeries} />
+        <ConversionGraph unit={graphUnit} title={metricNames[metric] + " by week of month · " + scope}
+          labels={periods} series={graphSeries} />
         <p className="sales-help">Weeks use lead creation dates (UTC): 1–7, 8–14, 15–21, and 22–month end. Partial weeks include only the available dates. OPD counts visits, not bookings. L2O = visits ÷ leads; L2I = IPD done ÷ leads; O2I = IPD done ÷ OPD visits. These are current-status ratios, not tracked patient journeys. A missing denominator leaves a gap.</p>
+        <details className="conversion-month-summary" onToggle={(e) => setMonthlyOpen(e.currentTarget.open)}>
+          <summary>Monthly BD Conversion</summary>
+          {monthlyOpen && <>
+            <ConversionGraph unit="percent" title={"Conversion rates · " + scope} showValues={false}
+              labels={included.map((m) => monthName(m.key))} series={rateSeries(included.map((m) => m.totals))} />
+            <div className="analyst-scroll sales-reference-table"><table aria-label="Monthly totals and conversion rates">
+              <thead><tr>{["Month", "Leads", "Total OPD (visits)", "Total IPD", "L2O", "L2I", "O2I"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
+              <tbody>{included.map((m) => <tr key={m.key}><th scope="row">{monthName(m.key)}{m.weeks.some((w) => !w.covered || w.partial) ? " (partial)" : ""}</th>
+                <td>{m.totals.leads}</td><td>{m.totals.opd}</td><td>{m.totals.ipd}</td>
+                {rates.map((r) => <td key={r}>{pct(metricValue(m.totals, r))}</td>)}</tr>)}</tbody>
+            </table></div>
+          </>}
+        </details>
         <div className="sales-reference-table">
           <div className="scorecard-heading"><h3>Weekly scorecard</h3>
             <label>Scorecard month <select value={detail.key} onChange={(e) => setDetailMonth(e.target.value)}>
@@ -131,14 +140,10 @@ export function BDConversionTrends({ leads, selectedBd, bdNames, createdFrom, cr
           </table></div>
           <p className="sales-help">Revenue is entered separately for a full reporting week, including when the lead dates cover only part of that week. Overall revenue requires an entry for every BD with a lead or revenue entry that week. Blank means missing; enter 0 for a confirmed zero.</p>
         </div>
-        <details className="conversion-month-summary" open={mode === "monthly" ? true : undefined} key={mode === "monthly" ? "monthly" : "compact"}>
-          <summary>Monthly totals and conversion rates</summary>
-          <div className="analyst-scroll sales-reference-table"><table aria-label="Monthly totals and conversion rates">
-            <thead><tr>{["Month", "Leads", "Total OPD (visits)", "Total IPD", "L2O", "L2I", "O2I"].map((name) => <th key={name} scope="col">{name}</th>)}</tr></thead>
-            <tbody>{included.map((m) => <tr key={m.key}><th scope="row">{monthName(m.key)}{m.weeks.some((w) => !w.covered || w.partial) ? " (partial)" : ""}</th>
-              <td>{m.totals.leads}</td><td>{m.totals.opd}</td><td>{m.totals.ipd}</td>
-              {rates.map((r) => <td key={r}>{pct(metricValue(m.totals, r))}</td>)}</tr>)}</tbody>
-          </table></div>
+        <details className="conversion-month-summary" onToggle={(e) => setHistoryOpen(e.currentTarget.open)}>
+          <summary>Historical weeks</summary>
+          {historyOpen && <ConversionGraph unit="percent" title={"Weekly conversion rates · " + scope}
+            labels={history.map((p) => p.label)} series={rateSeries(history.map((p) => p.counts))} />}
         </details>
       </>}
       <WeeklyRevenueInput months={months.map((m) => m.key)} bdNames={bdNames} selectedBd={selectedBd} entries={entries} onChange={onRevenueChange} />

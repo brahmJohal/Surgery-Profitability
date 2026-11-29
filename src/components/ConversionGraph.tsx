@@ -3,7 +3,7 @@ import "./ConversionGraph.css";
 
 export type ConversionSeries = { name: string; values: (number | null)[] };
 type Unit = "percent" | "count" | "inr";
-type Props = { title: string; labels: string[]; series: ConversionSeries[]; unit: Unit };
+type Props = { title: string; labels: string[]; series: ConversionSeries[]; unit: Unit; showValues?: boolean };
 
 const exact = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
 const compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
@@ -26,7 +26,7 @@ const colors = [
 ];
 const dashes = ["", "8 3", "3 3", "9 3 2 3"];
 
-export function ConversionGraph({ title, labels, series, unit }: Props) {
+export function ConversionGraph({ title, labels, series, unit, showValues = true }: Props) {
   const headingId = useId();
   const plotRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
@@ -80,7 +80,7 @@ export function ConversionGraph({ title, labels, series, unit }: Props) {
       <h3 id={headingId}>{title}</h3>
       <div ref={plotRef} className="conversion-graph-plot">
         {hasValues ? <svg viewBox={`0 0 ${width} ${height}`} role="img"
-          aria-label={`${title}. ${visible.length} visible series. Open chart values below for exact figures. Gaps indicate unavailable data.`}
+          aria-label={`${title}. ${visible.length} visible series. ${showValues ? "Open chart values below for exact figures." : "See the table below for monthly figures."} Gaps indicate unavailable data.`}
           onPointerMove={(event) => { if (event.pointerType === "mouse") inspectAt(event.clientX, event.currentTarget.getBoundingClientRect()); }}
           onPointerDown={(event) => inspectAt(event.clientX, event.currentTarget.getBoundingClientRect())}
           onPointerLeave={(event) => { if (event.pointerType === "mouse") inspect(null); }}>
@@ -125,7 +125,7 @@ export function ConversionGraph({ title, labels, series, unit }: Props) {
       {active != null && hasValues && <div className="conversion-graph-readout"><strong>{labels[active]}</strong>
         {visible.map((line) => <span key={line.name}>{line.name}: {format(line.values[active], unit)}</span>)}
       </div>}
-      {labels.length > 0 && series.length > 0 && <details className="conversion-graph-details" onToggle={(event) => setDetail(event.currentTarget.open)}>
+      {showValues && labels.length > 0 && series.length > 0 && <details className="conversion-graph-details" onToggle={(event) => setDetail(event.currentTarget.open)}>
         <summary>Chart values</summary>
         {detail && <div className="analyst-scroll"><table aria-label={`${title}: all chart values`}>
           <thead><tr><th scope="col">Period</th>{series.map((line) => <th key={line.name} scope="col">{line.name}</th>)}</tr></thead>
