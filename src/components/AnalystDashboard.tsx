@@ -244,9 +244,6 @@ export function AnalystDashboard() {
               </div>
             ))}
           </div>
-          <BDConversionTrends leads={leads} selectedBd={selectedBd} bdNames={bdNames}
-            createdFrom={createdFrom} createdTo={createdTo} entries={weeklyRevenue}
-            onRevenueChange={setWeeklyRevenue} onDetails={(title, rows) => setPopup({ title, leads: rows })} />
           <section className="sales-charts">
             <p className="sales-help">
               Charts: {selectedBd ? selectedBd : "all BDs"}. Each point uses the
@@ -256,6 +253,9 @@ export function AnalystDashboard() {
             </p>
             <LeadTrendCharts leads={chartLeads} />
           </section>
+          <BDConversionTrends leads={leads} selectedBd={selectedBd} bdNames={bdNames}
+            createdFrom={createdFrom} createdTo={createdTo} entries={weeklyRevenue}
+            onRevenueChange={setWeeklyRevenue} onDetails={(title, rows) => setPopup({ title, leads: rows })} />
           <section className="sales-reference-table">
             <h2>BD performance</h2>
             <p className="sales-help">
