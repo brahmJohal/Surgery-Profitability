@@ -1,0 +1,32 @@
+.conversion-graph {
+  --graph-rule: #dadfdf;
+  --graph-muted: #546167;
+  min-width: 0;
+  margin: 12px 0;
+}
+.conversion-graph h3 { font-size: 15px; margin: 0 0 6px; }
+.conversion-graph-plot > svg { width: 100%; height: 206px; display: block; }
+.conversion-graph-plot text { fill: var(--graph-muted); font: 12px system-ui, sans-serif; }
+.conversion-graph-grid { stroke: var(--graph-rule); }
+.conversion-graph-guide { stroke: var(--graph-muted); stroke-dasharray: 3 3; }
+.conversion-graph-series { color: var(--series-light); }
+.conversion-graph-legend,
+.conversion-graph-readout { display: flex; flex-wrap: wrap; gap: 4px 12px; max-height: 104px; overflow: auto; }
+.conversion-graph-legend button {
+  display: inline-flex; gap: 5px; align-items: center; min-height: 28px; padding: 2px 3px;
+  border: none; border-radius: 3px; background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 13px;
+}
+.conversion-graph-legend button[aria-pressed="false"] { text-decoration: line-through; color: var(--graph-muted); }
+.conversion-graph-legend button[aria-pressed="false"] svg { opacity: .4; }
+.conversion-graph-readout { margin: 4px 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.conversion-graph-empty { margin: 0; padding: 18px 0; color: var(--graph-muted); }
+.conversion-graph-details { margin-top: 5px; font-size: 13px; }
+.conversion-graph-details summary { width: fit-content; color: var(--graph-muted); cursor: pointer; }
+.conversion-graph-details .analyst-scroll { max-height: 260px; overflow: auto; margin-top: 8px; }
+.conversion-graph-details table { width: 100%; border-collapse: collapse; }
+.conversion-graph-details td, .conversion-graph-details th { padding: 4px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--graph-rule); }
+.conversion-graph-details tr > :first-child { text-align: left; }
+@media (prefers-color-scheme: dark) {
+  .conversion-graph { --graph-rule: #455055; --graph-muted: #c1cbd0; }
+  .conversion-graph-series { color: var(--series-dark); }
+}

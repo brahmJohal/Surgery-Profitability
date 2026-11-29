@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { csvRows } from "../lib/excelImport";
 import { LeadTrendCharts } from "./LeadTrendCharts";
+import { BDConversionTrends } from "./BDConversionTrends";
+import type { RevenueEntry } from "../lib/weeklyRevenue";
+import { booked, visited, treated, leadCreationDay, resolveCreationRange, type Lead } from "../lib/weeklySales";
 
-type Lead = Record<string, string>;
 const required = [
   "Lead ID",
   "Status",
@@ -30,15 +32,6 @@ const labels: Record<string, string> = {
   CLOSED: "Closed",
   LOST: "Lost",
 };
-const booked = (row: Lead) =>
-  normal(row.Status) === "CONVERTED" &&
-  ["OPD_BOOKED", "OPD_VISITED"].includes(normal(row["Sub-status"]));
-const visited = (row: Lead) =>
-  normal(row.Status) === "CONVERTED" &&
-  normal(row["Sub-status"]) === "OPD_VISITED";
-const treated = (row: Lead) =>
-  normal(row.Status) === "CLOSED" &&
-  normal(row["Sub-status"]) === "SUCCESSFULLY_TREATED";
 const interested = (row: Lead) => normal(row.Status) === "INTERESTED";
 const converted = (row: Lead) => normal(row.Status) === "CONVERTED";
 const good = (row: Lead) => interested(row) || converted(row);
@@ -58,6 +51,7 @@ export function AnalystDashboard() {
   const [createdFrom, setCreatedFrom] = useState("");
   const [createdTo, setCreatedTo] = useState("");
   const [leadSearch, setLeadSearch] = useState("");
+  const [weeklyRevenue, setWeeklyRevenue] = useState<RevenueEntry[]>([]);
   const [popup, setPopup] = useState<{ title: string; leads: Lead[] } | null>(
     null,
   );
@@ -114,27 +108,14 @@ export function AnalystDashboard() {
       setError(e instanceof Error ? e.message : "Could not read this file.");
     }
   };
-  const filteredLeads = useMemo(() => {
-    if (createdFrom && createdTo && createdFrom > createdTo) return [];
-    if (createdFrom || createdTo) return leads.filter((row) => {
-      const time = Date.parse(row["Created At"]);
-      if (!Number.isFinite(time)) return false;
-      const day = new Date(time).toISOString().slice(0, 10);
-      return (!createdFrom || day >= createdFrom) && (!createdTo || day <= createdTo);
-    });
-    const dates = leads
-      .map((row) => Date.parse(row["Created At"]))
-      .filter(Number.isFinite);
-    if (!dates.length) return [];
-    const endDay = Math.floor(
-      dates.reduce((latest, value) => Math.max(latest, value), -Infinity) /
-        86400000,
-    );
-    return leads.filter((row) => {
-      const day = Math.floor(Date.parse(row["Created At"]) / 86400000);
-      return Number.isFinite(day) && day <= endDay && day > endDay - windowDays;
-    });
-  }, [leads, windowDays, createdFrom, createdTo]);
+  const creationRange = useMemo(
+    () => resolveCreationRange(leads, windowDays, createdFrom, createdTo),
+    [leads, windowDays, createdFrom, createdTo],
+  );
+  const filteredLeads = useMemo(() => creationRange ? leads.filter((row) => {
+    const day = leadCreationDay(row);
+    return day >= creationRange.startDay && day <= creationRange.endDay;
+  }) : [], [leads, creationRange]);
   const report = useMemo(() => {
     const groups = new Map<string, Lead[]>();
     const statuses = new Map<string, Lead[]>();
@@ -263,6 +244,9 @@ export function AnalystDashboard() {
               </div>
             ))}
           </div>
+          <BDConversionTrends leads={leads} selectedBd={selectedBd} bdNames={bdNames}
+            createdFrom={createdFrom} createdTo={createdTo} entries={weeklyRevenue}
+            onRevenueChange={setWeeklyRevenue} onDetails={(title, rows) => setPopup({ title, leads: rows })} />
           <section className="sales-charts">
             <p className="sales-help">
               Charts: {selectedBd ? selectedBd : "all BDs"}. Each point uses the

@@ -1,0 +1,40 @@
+.bd-conversions {
+  margin-block: 1.4rem;
+  padding-block: 1rem;
+  border-block: 1px solid #8c8c8c55;
+  min-width: 0;
+}
+.bd-conversions summary { cursor: pointer; }
+.bd-conversions .month-picker {
+  max-width: 100%;
+  padding: .45rem .65rem;
+  border: 1px solid #8c8c8c66;
+  border-radius: .5rem;
+  font-size: .9rem;
+}
+.bd-conversions .month-picker[open] { flex-basis: 100%; }
+.bd-conversions .month-actions, .bd-conversions .month-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem .8rem;
+  margin-top: .65rem;
+}
+.bd-conversions .month-choices {
+  max-height: 12rem;
+  overflow-y: auto;
+  padding: .2rem;
+}
+.bd-conversions .month-choices input[type="checkbox"] {
+  width: 1rem;
+  min-width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: #147e66;
+}
+.bd-conversions .scorecard-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1.25rem; }
+.bd-conversions .scorecard-heading h3 { margin: .5rem 0; font-size: 1rem; }
+.bd-conversions .scorecard-heading label { font-size: .9rem; }
+.bd-conversions .scorecard-heading select { width: auto; margin-inline-start: .35rem; padding: .25rem .5rem; }
+.bd-conversions .conversion-month-summary { margin-block: .9rem; }
+.bd-conversions .sales-tabs { flex-wrap: wrap; }
+.bd-conversions .analyst-scroll th[scope="row"] { text-align: left; }
