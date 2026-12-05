@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { csvRows } from "../lib/excelImport";
 import { LeadTrendCharts } from "./LeadTrendCharts";
 import { BDConversionTrends } from "./BDConversionTrends";
+import { DoctorO2IReport } from "./DoctorO2IReport";
 import type { RevenueEntry } from "../lib/weeklyRevenue";
 import { booked, visited, treated, leadCreationDay, resolveCreationRange, type Lead } from "../lib/weeklySales";
 
@@ -330,6 +331,7 @@ export function AnalystDashboard() {
             </div>
           </section>
           <section className="card analyst-section">
+            <DoctorO2IReport leads={scopedLeads} />
             <h2>Status and sub-status</h2>
             <div className="analyst-scroll">
               <table>
