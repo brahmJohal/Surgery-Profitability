@@ -29,7 +29,7 @@ export function DoctorO2IReport({leads}:{leads:Row[]}) {
   const rows=useMemo(()=>buildDoctorO2I(leads,files.OPD||[],files.IPD||[]),[leads,files]);
   const detail=rows.find(r=>r.key===selected);
   return <section aria-label="Doctor O2I report"><h2>Doctor O2I report</h2>
-    <p className="sales-help">Upload both hospital exports. Only patients matched to leads in the selected BD and creation period are included. Each doctor’s OPD patients count once. A conversion goes to the last OPD doctor before admission, even if another doctor operated. Ambiguous matches are excluded.</p>
+    <p className="sales-help">Only patients matched to leads in the selected BD and creation period are included. A conversion counts once when the IPD record and an earlier OPD visit have the same recorded UHID and doctor name. A phone number alone does not qualify.</p>
     {(["OPD","IPD"] as const).map(kind=><label key={kind}>{kind} CSV <input type="file" accept=".csv,text/csv" onChange={e=>void load(kind,e.target.files?.[0])}/>{errors[kind]&&<span role="alert">{errors[kind]}</span>}</label>)}
     {files.OPD&&files.IPD&&<><DoctorO2IChart rows={rows}/>
     <div className="analyst-scroll"><table><thead><tr><th>OPD doctor</th><th>Unique OPD patients</th><th>Converted patients</th><th>O2I</th></tr></thead>

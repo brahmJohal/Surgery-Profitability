@@ -9,7 +9,7 @@ function time(s = "") {
   const start=Date.parse(iso+(dateOnly?"T00:00:00+05:30":/[zZ]|[+-]\d\d:\d\d$/.test(iso)?"":"+05:30"));
   return Number.isFinite(start)?{start,end:start+(dateOnly?86399999:0)}:null;
 }
-type Visit={doctor:string;key:string;start:number;end:number;date:string};
+type Visit={doctor:string;key:string;recordedUhid:string;start:number;end:number;date:string};
 export type Detail={id:string;name:string;opdDate:string;ipdDate:string;operatingDoctor:string};
 type Doctor={key:string;name:string;opd:Detail[];ipd:Detail[];rate:number};
 export function buildDoctorO2I(leads:Row[],opds:Row[],ipds:Row[]):Doctor[] {
@@ -27,13 +27,15 @@ export function buildDoctorO2I(leads:Row[],opds:Row[],ipds:Row[]):Doctor[] {
   }
   const patients=new Map<string,{id:string;name:string;visits:Visit[];admissions:Visit[]}>();
   function event(r:Row,opd:boolean){
-    const id=identity(identifier(r[opd?"UHID NO":"uhid"]),phone(r[opd?"Mobile number":"patientPhone"]));
+    const recordedUhid=identifier(r[opd?"UHID NO":"uhid"]);
+    const id=identity(recordedUhid,phone(r[opd?"Mobile number":"patientPhone"]));
     const date=r[opd?"DATE":"admissionDate"],t=time(date);
     if(!id||!t||t.end<id.start)return;
     let patient=patients.get(id.key);
     if(!patient){patient={id:id.uhid,name:r[opd?"Patient NAME":"patientName"]||"—",visits:[],admissions:[]};patients.set(id.key,patient);}
     const doctor=(r[opd?"Doctor NAME":"doctorName"]||"").trim().replace(/^dr\.?\s+/i,"").replace(/\s+/g," ");
-    (opd?patient.visits:patient.admissions).push({...t,date,doctor:doctor||"Unassigned doctor",key:doctor.toLowerCase()});
+    const key=identifier(doctor)&&!/^unassigned(?: doctor)?$/i.test(doctor)?doctor.toLowerCase():"";
+    (opd?patient.visits:patient.admissions).push({...t,date,recordedUhid,doctor:key?doctor:"Unassigned doctor",key});
   }
   opds.forEach(r=>event(r,true));ipds.forEach(r=>event(r,false));
   const groups=new Map<string,Doctor>();
@@ -42,12 +44,10 @@ export function buildDoctorO2I(leads:Row[],opds:Row[],ipds:Row[]):Doctor[] {
     const last=new Map<string,Visit>();for(const v of p.visits)last.set(v.key,v);
     let winner:Visit|undefined, admission:Visit|undefined;
     for(const a of p.admissions){
-      const prior=p.visits.filter(v=>v.start<=a.end);
+      if(!a.recordedUhid||!a.key)continue;
+      const prior=p.visits.filter(v=>v.recordedUhid===a.recordedUhid&&v.key===a.key&&v.end<a.start);
       if(!prior.length)continue;
-      const latest=prior[prior.length-1];
-      if(latest.end<a.start&&prior.every(v=>v.key===latest.key||v.end<latest.start)){
-        winner=latest;admission=a;
-      }
+      winner=prior[prior.length-1]; admission=a;
       break;
     }
     for(const v of last.values()){
